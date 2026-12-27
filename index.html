@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusCost Compass — Student Budget Planner</title>
+<style>
+:root{--bg:#0f172a;--card:#fff;--ink:#172033;--muted:#64748b;--brand:#6d28d9;--brand2:#0891b2;--good:#059669;--warn:#d97706;--bad:#dc2626;--line:#e2e8f0}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(160deg,#0f172a,#312e81 55%,#164e63);color:var(--ink);min-height:100vh}
+header{color:#fff;padding:34px 20px 18px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:clamp(30px,5vw,52px);letter-spacing:-.03em}.tag{opacity:.88;max-width:760px;line-height:1.55}
+.badge{display:inline-block;background:#ffffff22;border:1px solid #ffffff44;padding:5px 10px;border-radius:999px;font-size:13px;margin-bottom:12px}
+main{max-width:1180px;margin:auto;padding:12px 20px 42px;display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:0 18px 45px #0005}
+.card h2{margin:0 0 6px;font-size:21px}.sub{color:var(--muted);margin:0 0 16px;line-height:1.45;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}label{font-size:13px;font-weight:650;color:#334155;display:block}
+input[type=number],input[type=text],input[type=date],select{width:100%;margin-top:6px;padding:10px 11px;border:1px solid var(--line);border-radius:11px;font-size:15px;background:#f8fafc}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button{border:0;border-radius:999px;padding:10px 15px;font-weight:700;cursor:pointer;background:#ede9fe;color:#5b21b6}
+button.primary{background:linear-gradient(90deg,var(--brand),var(--brand2));color:#fff}button:hover{filter:brightness(.96)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.kpi{background:#f8fafc;border:1px solid var(--line);border-radius:15px;padding:13px}.kpi b{font-size:22px;display:block}.kpi span{font-size:12px;color:var(--muted)}
+.score{height:14px;background:#e2e8f0;border-radius:999px;overflow:hidden}.score i{display:block;height:100%;background:linear-gradient(90deg,var(--bad),var(--warn),var(--good));transition:width .35s}
+.scenarios{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.scenario{border:1px solid var(--line);border-radius:15px;padding:13px;background:#fcfcff}.scenario.best{outline:2px solid var(--good)}
+.subrow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.resources{display:grid;gap:9px}.resource{border:1px solid var(--line);border-radius:13px;padding:11px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.resource small{color:var(--muted);display:block;margin-top:2px}.pill{font-size:11px;background:#ecfeff;color:#155e75;padding:3px 7px;border-radius:999px;white-space:nowrap}
+#summary{white-space:pre-wrap;background:#0f172a;color:#e2e8f0;border-radius:14px;padding:14px;font-size:13px;line-height:1.55;min-height:92px}
+canvas{width:100%;height:210px}footer{color:#cbd5e1;text-align:center;padding:0 20px 30px;font-size:13px}
+@media(max-width:860px){main{grid-template-columns:1fr}.grid,.scenarios{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">Cosmo Hacks 2026 · Tech for Student &amp; Community Life</span>
+  <h1>CampusCost Compass</h1>
+  <p class="tag">A one-page planner that helps students see the true monthly cost of college life, test “what-if” choices, cut forgotten subscriptions, and find free campus/community resources — before the money runs out.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Your monthly picture</h2>
+    <p class="sub">Pick a preset or drag the sliders. Everything updates instantly and stays on this device.</p>
+    <div class="presets">
+      <button data-preset="dorm">Dorm student</button>
+      <button data-preset="home">Living at home</button>
+      <button data-preset="shared">Shared apartment</button>
+      <button data-preset="tight">Tight budget</button>
+    </div>
+    <div class="grid" id="inputs"></div>
+    <div class="kpis">
+      <div class="kpi"><b id="surplus">$0</b><span>monthly surplus / deficit</span></div>
+      <div class="kpi"><b id="semester">$0</b><span>4-month semester cost</span></div>
+      <div class="kpi"><b id="runway">—</b><span>savings runway</span></div>
+    </div>
+    <label>Budget health <span id="scoreText"></span></label>
+    <div class="score"><i id="scoreBar" style="width:50%"></i></div>
+    <canvas id="chart" width="640" height="260" aria-label="Bar chart of monthly costs"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>2. Compare living scenarios</h2>
+    <p class="sub">Same income and tuition — only housing, food and transport change. The cheapest safe option is highlighted.</p>
+    <div class="scenarios" id="scenarios"></div>
+
+    <h2 style="margin-top:24px">3. Subscription audit</h2>
+    <p class="sub">Untick anything you can pause this semester. Small leaks sink student budgets.</p>
+    <div id="subs"></div>
+    <p><strong id="subSaving"></strong></p>
+
+    <h2 style="margin-top:24px">4. Savings goal</h2>
+    <div class="grid">
+      <label>Goal name<input type="text" id="goalName" value="Textbooks + emergency fund"></label>
+      <label>Target ($)<input type="number" id="goalAmt" value="600" min="0"></label>
+      <label>Target date<input type="date" id="goalDate"></label>
+      <label>Already saved ($)<input type="number" id="goalSaved" value="120" min="0"></label>
+    </div>
+    <p id="goalOut" style="font-weight:700"></p>
+  </section>
+
+  <section class="card">
+    <h2>5. Free resources near campus</h2>
+    <p class="sub">Demo community board: search and filter free help students often miss. Tap “Add” to build your action checklist.</p>
+    <div class="grid">
+      <label>Search<input type="text" id="q" placeholder="food, books, tutoring…"></label>
+      <label>Category<select id="cat"><option value="">All</option><option>Food</option><option>Study</option><option>Money</option><option>Wellbeing</option><option>Transport</option></select></label>
+    </div>
+    <div class="resources" id="resources" style="margin-top:14px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Your action plan</h2>
+    <p class="sub">Copy this into notes, or share it with a roommate / advisor.</p>
+    <div id="summary"></div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="copyBtn">Copy plan</button>
+      <button id="resetBtn">Reset demo</button>
+    </p>
+    <p class="sub" id="copyMsg"></p>
+  </section>
+</main>
+<footer>Prototype for Cosmo Hacks 2026 · Zero dependencies · Works offline · No account, no tracking</footer>
+<script>
+"use strict";
+const FIELDS=[
+ ["income","Monthly income / allowance ($)",0,3000,1200],
+ ["tuition","Tuition & fees per month ($)",0,2500,650],
+ ["housing","Housing ($)",0,1800,420],
+ ["food","Food ($)",0,900,260],
+ ["transport","Transport ($)",0,400,60],
+ ["books","Books & supplies ($)",0,400,55],
+ ["fun","Fun & eating out ($)",0,500,90],
+ ["savings","Current savings ($)",0,10000,900]
+];
+const PRESETS={
+ dorm:{income:1450,tuition:650,housing:480,food:240,transport:35,books:55,fun:90,savings:900},
+ home:{income:950,tuition:650,housing:0,food:110,transport:85,books:55,fun:70,savings:650},
+ shared:{income:1600,tuition:650,housing:390,food:280,transport:70,books:45,fun:110,savings:1200},
+ tight:{income:1050,tuition:650,housing:350,food:190,transport:45,books:35,fun:35,savings:260}
+};
+const SUBS=[["Music streaming",11],["Video streaming",15],["Cloud storage",3],["Gym app",19],["Game pass",17],["News subscription",8]];
+const RESOURCES=[
+ ["Campus food pantry","Food","Free groceries twice a month with student ID"],
+ ["Library textbook reserve","Study","Borrow course books for 3 hours, free"],
+ ["Peer tutoring center","Study","Free drop-in help for maths, writing and coding"],
+ ["Emergency grant office","Money","Small one-time grants for unexpected bills"],
+ ["Free bus pass program","Transport","Semester pass included in student fees"],
+ ["Counselling & wellbeing drop-in","Wellbeing","Free short sessions, no referral needed"],
+ ["Community fridge","Food","Neighbourhood fridge, take what you need"],
+ ["Laptop loan scheme","Study","Semester laptop loans from the library"]
+];
+const $=id=>document.getElementById(id);
+const money=n=> (n<0?"-$":"$")+Math.abs(Math.round(n)).toLocaleString();
+let state={...PRESETS.dorm};
+let activeSubs=new Set(SUBS.map((_,i)=>i));
+let checklist=new Set();
+
+function buildInputs(){
+  $("inputs").innerHTML=FIELDS.map(([k,label,min,max])=>`
+   <label>${label}
+     <input type="range" id="r_${k}" min="${min}" max="${max}" step="5" value="${state[k]}">
+     <input type="number" id="n_${k}" min="0" value="${state[k]}">
+   </label>`).join("");
+  FIELDS.forEach(([k])=>{
+    $("r_"+k).addEventListener("input",e=>{state[k]=+e.target.value;$("n_"+k).value=state[k];render();});
+    $("n_"+k).addEventListener("input",e=>{state[k]=Math.max(0,+e.target.value||0);$("r_"+k).value=Math.min(+$("r_"+k).max,state[k]);render();});
+  });
+}
+function costs(s){return s.tuition+s.housing+s.food+s.transport+s.books+s.fun;}
+function subTotal(){return SUBS.reduce((a,[,p],i)=>a+(activeSubs.has(i)?p:0),0);}
+function render(){
+  const total=costs(state)+subTotal();
+  const surplus=state.income-total;
+  $("surplus").textContent=money(surplus);
+  $("surplus").style.color=surplus>=0?"var(--good)":"var(--bad)";
+  $("semester").textContent=money(total*4);
+  $("runway").textContent=surplus>=0?"Growing":(state.savings/Math.abs(surplus)).toFixed(1)+" mo";
+  const ratio=state.income?surplus/state.income:0;
+  const score=Math.max(2,Math.min(98,Math.round(55+ratio*160)));
+  $("scoreBar").style.width=score+"%";
+  $("scoreText").textContent="— "+score+"/100 "+(score>=70?"(healthy)":score>=45?"(tight but OK)":"(at risk)");
+  drawChart(); renderScenarios(); renderSubs(); renderGoal(); renderSummary(total,surplus,score);
+  try{localStorage.setItem("campuscost",JSON.stringify(state));}catch(e){}
+}
+function drawChart(){
+  const c=$("chart"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);
+  const rows=[["Tuition",state.tuition],["Housing",state.housing],["Food",state.food],["Transport",state.transport],["Books",state.books],["Fun",state.fun],["Subs",subTotal()]];
+  const max=Math.max(...rows.map(r=>r[1]),1);
+  x.font="13px system-ui";
+  rows.forEach(([label,v],i)=>{
+    const y=18+i*34;x.fillStyle="#334155";x.fillText(label,0,y+14);
+    x.fillStyle=["#6d28d9","#0891b2","#059669","#d97706","#2563eb","#db2777","#64748b"][i];
+    const w=(c.width-170)*v/max;x.beginPath();x.roundRect(92,y,Math.max(w,2),18,6);x.fill();
+    x.fillStyle="#172033";x.fillText(money(v),100+w,y+14);
+  });
+}
+function renderScenarios(){
+  const base={...state};
+  const list=[
+    ["Dorm",{housing:480,food:240,transport:35}],
+    ["At home",{housing:0,food:110,transport:85}],
+    ["Shared flat",{housing:390,food:280,transport:70}]
+  ].map(([name,patch])=>{
+    const s={...base,...patch};const t=costs(s)+subTotal();
+    return {name,total:t,surplus:s.income-t};
+  });
+  const best=Math.min(...list.map(x=>x.total));
+  $("scenarios").innerHTML=list.map(x=>`
+    <div class="scenario ${x.total===best?"best":""}"><strong>${x.name}</strong>
+    <div style="font-size:22px;font-weight:800;margin:6px 0">${money(x.total)}<small style="font-size:12px;color:var(--muted)">/mo</small></div>
+    <small>${x.surplus>=0?"Leaves "+money(x.surplus):"Short by "+money(-x.surplus)} monthly</small></div>`).join("");
+}
+function renderSubs(){
+  $("subs").innerHTML=SUBS.map(([name,p],i)=>`
+   <div class="subrow"><label style="font-weight:500"><input type="checkbox" data-sub="${i}" ${activeSubs.has(i)?"checked":""}> ${name}</label><span>${money(p)}/mo</span></div>`).join("");
+  document.querySelectorAll("[data-sub]").forEach(el=>el.addEventListener("change",()=>{
+    const i=+el.dataset.sub; el.checked?activeSubs.add(i):activeSubs.delete(i); render();
+  }));
+  const paused=SUBS.reduce((a,[,p],i)=>a+(activeSubs.has(i)?0:p),0);
+  $("subSaving").textContent=paused?`Pausing those saves ${money(paused)}/month = ${money(paused*12)}/year.`:"Tick/untick to see yearly savings.";
+}
+function renderGoal(){
+  const amt=+$("goalAmt").value||0,saved=+$("goalSaved").value||0;
+  const date=$("goalDate").value?new Date($("goalDate").value):null;
+  const left=Math.max(0,amt-saved);
+  if(!date||isNaN(date)){$("goalOut").textContent=`Still need ${money(left)}.`;return;}
+  const weeks=Math.max(1,Math.ceil((date-Date.now())/(7*864e5)));
+  $("goalOut").textContent=left===0?"Goal reached. Nice work!":`Save ${money(left/weeks)} per week for ${weeks} week(s) to reach ${money(amt)}.`;
+}
+function renderResources(){
+  const q=$("q").value.toLowerCase(),cat=$("cat").value;
+  const rows=RESOURCES.filter(([n,c,d])=>(!cat||c===cat)&&(n+" "+c+" "+d).toLowerCase().includes(q));
+  $("resources").innerHTML=rows.length?rows.map(([n,c,d])=>`
+   <div class="resource"><div><strong>${n}</strong><small>${d}</small></div>
+   <span class="pill">${c}</span>
+   <button data-add="${n}">${checklist.has(n)?"Added ✓":"Add"}</button></div>`).join("")
+   :"<p class='sub'>No matches. Try “food” or clear the filter.</p>";
+  document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>{
+    checklist.has(b.dataset.add)?checklist.delete(b.dataset.add):checklist.add(b.dataset.add);
+    renderResources();render();
+  }));
+}
+function renderSummary(total,surplus,score){
+  const paused=SUBS.filter((_,i)=>!activeSubs.has(i)).map(([n])=>n);
+  $("summary").textContent=
+`CampusCost Compass plan
+Monthly income: ${money(state.income)} · Monthly cost: ${money(total)} · ${surplus>=0?"Surplus":"Deficit"}: ${money(surplus)}
+Budget health: ${score}/100 · Semester (4 mo) cost: ${money(total*4)}
+Goal: ${$("goalName").value||"Savings"} — ${$("goalOut").textContent}
+Paused subscriptions: ${paused.length?paused.join(", "):"none yet"}
+Free resources to use: ${checklist.size?[...checklist].join("; "):"pick some from the board"}`;
+}
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{
+  state={...PRESETS[b.dataset.preset]};buildInputs();render();
+}));
+["goalName","goalAmt","goalDate","goalSaved"].forEach(id=>$(id).addEventListener("input",render));
+["q","cat"].forEach(id=>$(id).addEventListener("input",renderResources));
+$("copyBtn").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("summary").textContent);$("copyMsg").textContent="Copied.";}
+  catch(e){$("copyMsg").textContent="Copy blocked by browser — select the text manually.";}
+});
+$("resetBtn").addEventListener("click",()=>{
+  state={...PRESETS.dorm};activeSubs=new Set(SUBS.map((_,i)=>i));checklist.clear();
+  buildInputs();renderResources();render();$("copyMsg").textContent="Demo reset.";
+});
+(function init(){
+  try{const saved=JSON.parse(localStorage.getItem("campuscost"));if(saved&&saved.income!==undefined)state={...state,...saved};}catch(e){}
+  const d=new Date(Date.now()+90*864e5);$("goalDate").value=d.toISOString().slice(0,10);
+  buildInputs();renderResources();render();
+})();
+</script>
+</body>
+</html>
